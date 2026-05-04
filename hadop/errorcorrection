@@ -1,0 +1,175 @@
+You’re right to restart from scratch — your output clearly shows the real issue:
+
+👉 **NameNode is NOT running**, so HDFS commands fail (`Connection refused`).
+
+We’ll fix this cleanly from the beginning. Follow exactly — don’t skip steps.
+
+---
+
+# 🚀 COMPLETE FIX (from zero)
+
+## 🔴 Step 1: Stop everything
+
+```bash
+stop-dfs.sh
+stop-yarn.sh
+```
+
+---
+
+## 🔴 Step 2: Kill leftover processes
+
+Run:
+
+```bash
+jps
+```
+
+You will still see:
+
+```
+DataNode
+SecondaryNameNode
+ResourceManager
+NodeManager
+```
+
+Kill them ALL:
+
+```bash
+kill -9 13353
+kill -9 13595
+kill -9 13902
+kill -9 14071
+```
+
+(Use your own PIDs if different)
+
+👉 Check again:
+
+```bash
+jps
+```
+
+Only this should remain:
+
+```
+Jps
+```
+
+---
+
+## 🔴 Step 3: Remove PID files (IMPORTANT)
+
+```bash
+rm -f /tmp/hadoop-*.pid
+```
+
+---
+
+## 🔴 Step 4: Clean old Hadoop temp data (VERY IMPORTANT)
+
+This is the main reason NameNode fails.
+
+```bash
+rm -rf ~/hadoopdata
+```
+
+*(If your hdfs-site.xml uses a different directory, delete that instead)*
+
+---
+
+## 🔴 Step 5: Format NameNode
+
+```bash
+hdfs namenode -format
+```
+
+👉 You MUST see:
+
+```
+Storage directory ... has been successfully formatted
+```
+
+---
+
+## 🔴 Step 6: Start Hadoop
+
+```bash
+start-dfs.sh
+start-yarn.sh
+```
+
+---
+
+## 🔴 Step 7: Verify (CRITICAL)
+
+```bash
+jps
+```
+
+Now you should see:
+
+```
+NameNode   ✅ (VERY IMPORTANT)
+DataNode
+SecondaryNameNode
+ResourceManager
+NodeManager
+```
+
+---
+
+## 🔴 Step 8: Test HDFS
+
+```bash
+hadoop fs -mkdir /input
+```
+
+👉 This should work now (no error)
+
+---
+
+# 🧠 Why your error happened
+
+* NameNode was **never running**
+* But other services were still alive → confusing Hadoop
+* So:
+
+  * `start-dfs.sh` didn’t fully restart
+  * HDFS refused connection
+
+---
+
+# ⚠️ Important rules
+
+* Always **stop before starting**
+* Never run `start-dfs.sh` repeatedly
+* If NameNode fails → **format is required**
+
+---
+
+# ✅ After this
+
+You can run WordCount:
+
+```bash
+hadoop fs -put Anji.txt /input
+hadoop jar yourjar.jar WordCount /input /output
+hadoop fs -cat /output/part-r-00000
+```
+
+---
+
+## 👍 If still NameNode not appearing
+
+Then send me:
+
+```bash
+jps
++
+last 20 lines of namenode log
+```
+
+I’ll fix it instantly for you.
+

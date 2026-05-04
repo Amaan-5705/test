@@ -1,0 +1,116 @@
+WordCount MapReduce - Running Guide
+====================================
+
+OVERVIEW:
+This program counts the frequency of each word in the input text file.
+
+INPUT: Text file with lines of words
+OUTPUT: Word count for each unique word
+
+---
+
+STEP 1: Open Terminal
+cd ~/Desktop/hadoop_codes/WordCount
+
+---
+
+STEP 2: Create Input File
+nano sample.txt
+
+Paste the following content:
+---
+hi how are you
+how is your job
+how is your family
+how is your brother
+how is your sister
+---
+
+Save: Ctrl+X, then Y, then Enter
+
+---
+
+STEP 3: Copy Input File to HDFS
+hadoop fs -mkdir /inputbda
+hadoop fs -put sample.txt /inputbda/
+
+Verify:
+hadoop fs -ls /inputbda/
+
+---
+
+STEP 4: Compile Java Files
+javac -classpath $(hadoop classpath) -d . WCDriver.java WCMapper.java WCReducer.java
+
+Check for errors - if none appear, continue.
+
+---
+
+STEP 5: Create JAR File
+jar -cvf wordcount.jar *.class
+
+Output should show files being added to jar.
+
+---
+
+STEP 6: Run the MapReduce Job
+hadoop jar wordcount.jar WCDriver /inputbda/sample.txt /outputbda
+
+Wait for job to complete. You'll see progress indicators.
+
+---
+
+STEP 7: View Output
+hadoop fs -ls /outputbda/
+hadoop fs -cat /outputbda/part-r-00000
+
+---
+
+EXPECTED OUTPUT:
+are 1
+brother 1
+family 1
+hi 1
+how 5
+is 4
+job 1
+sister 1
+you 1
+your 4
+
+---
+
+TROUBLESHOOTING:
+
+Error: "cannot find or access /outputbda"
+Solution: hadoop fs -rm -r /outputbda
+Then re-run STEP 6
+
+Error: "class not found" or "jar error"
+Solution: Make sure all .class files exist after compilation
+Run: ls -la *.class
+
+Error: Hadoop not running
+Solution: 
+start-dfs.sh
+start-yarn.sh
+Then retry STEP 6
+
+---
+
+WHAT EACH COMPONENT DOES:
+
+WCMapper:
+- Reads each line of input
+- Splits by spaces
+- Outputs: (word, 1) for each word
+
+WCReducer:
+- Groups words together
+- Sums all 1's for each word
+- Outputs: (word, total_count)
+
+WCDriver:
+- Sets up the job
+- Tells Hadoop which mapper and reducer to use
+- Sets input/output paths

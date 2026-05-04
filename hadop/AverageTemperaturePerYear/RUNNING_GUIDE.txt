@@ -1,0 +1,110 @@
+AverageTemperaturePerYear MapReduce - Running Guide
+=====================================================
+
+OVERVIEW:
+This program finds the average temperature for each year from NCDC weather dataset.
+
+INPUT: NCDC weather data files (can be downloaded from GitHub)
+OUTPUT: Year and its average temperature
+
+---
+
+STEP 1: Open Terminal
+cd ~/Desktop/hadoop_codes/AverageTemperaturePerYear
+
+---
+
+STEP 2: Download NCDC Dataset
+Visit: https://github.com/tomwhite/hadoop-book/tree/master/input/ncdc/all
+
+Download at least one .gz file and extract it. Save to local folder.
+
+Recommended local path on Ubuntu: /home/hadoop/ncdc_data/input/
+
+Example structure:
+~/ncdc_data/input/1901
+~/ncdc_data/input/1902
+etc.
+
+---
+
+STEP 3: Copy Input Data to HDFS
+hadoop fs -mkdir /ncdc_input
+hadoop fs -put ~/ncdc_data/input/* /ncdc_input/
+
+Verify:
+hadoop fs -ls /ncdc_input/
+
+---
+
+STEP 4: Compile Java Files
+javac -classpath $(hadoop classpath) -d . AverageDriver.java AverageMapper.java AverageReducer.java
+
+Check for errors - if none appear, continue.
+
+---
+
+STEP 5: Create JAR File
+jar -cvf average_temp.jar *.class
+
+Output should show files being added to jar.
+
+---
+
+STEP 6: Run the MapReduce Job
+hadoop jar average_temp.jar AverageDriver /ncdc_input/ /ncdc_output/
+
+Wait for job to complete. You'll see progress indicators.
+
+---
+
+STEP 7: View Output
+hadoop fs -ls /ncdc_output/
+hadoop fs -cat /ncdc_output/part-r-00000
+
+---
+
+EXPECTED OUTPUT FORMAT:
+1901 12345
+1902 12567
+1903 12456
+...
+
+(Year followed by average temperature)
+
+---
+
+TROUBLESHOOTING:
+
+Error: "cannot find or access /ncdc_output"
+Solution: hadoop fs -rm -r /ncdc_output
+Then re-run STEP 6
+
+Error: "Input path does not exist"
+Solution: Make sure NCDC files are extracted and uploaded to HDFS
+Verify: hadoop fs -ls /ncdc_input/
+
+Error: ParseException
+Solution: Ensure input files follow NCDC format with proper column positions
+
+---
+
+WHAT EACH COMPONENT DOES:
+
+AverageMapper:
+- Reads each line of NCDC data
+- Extracts year from position 15-19
+- Extracts temperature from position 87-92 (checks for + sign)
+- Filters by quality flag [01459]
+- Outputs: (year, temperature)
+
+AverageReducer:
+- Groups temperatures by year
+- Sums all temperatures for each year
+- Divides by count to get average
+- Outputs: (year, average_temperature)
+
+AverageDriver:
+- Sets up the MapReduce job
+- Specifies mapper and reducer classes
+- Sets input/output paths

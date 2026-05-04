@@ -1,0 +1,95 @@
+MeanMaxTemperaturePerMonth MapReduce - Running Guide
+======================================================
+
+OVERVIEW:
+This program finds the mean temperature for each month from NCDC weather dataset.
+
+INPUT: NCDC weather data files (same as AverageTemperaturePerYear)
+OUTPUT: Month and its mean temperature
+
+---
+
+STEP 1: Open Terminal
+cd ~/Desktop/hadoop_codes/MeanMaxTemperaturePerMonth
+
+---
+
+STEP 2: Use Existing NCDC Dataset
+If you already ran AverageTemperaturePerYear, the data is in HDFS at /ncdc_input/
+
+If not, follow STEP 2-3 from AverageTemperaturePerYear guide first.
+
+---
+
+STEP 3: Compile Java Files
+javac -classpath $(hadoop classpath) -d . MeanMaxDriver.java MeanMaxMapper.java MeanMaxReducer.java
+
+Check for errors - if none appear, continue.
+
+---
+
+STEP 4: Create JAR File
+jar -cvf meanmax_temp.jar *.class
+
+Output should show files being added to jar.
+
+---
+
+STEP 5: Run the MapReduce Job
+hadoop jar meanmax_temp.jar MeanMaxDriver /ncdc_input/ /meanmax_output/
+
+Wait for job to complete. You'll see progress indicators.
+
+---
+
+STEP 6: View Output
+hadoop fs -ls /meanmax_output/
+hadoop fs -cat /meanmax_output/part-r-00000
+
+---
+
+EXPECTED OUTPUT FORMAT:
+01 12345
+02 12456
+03 12567
+...
+12 12234
+
+(Month number followed by mean temperature)
+
+---
+
+TROUBLESHOOTING:
+
+Error: "cannot find or access /meanmax_output"
+Solution: hadoop fs -rm -r /meanmax_output
+Then re-run STEP 5
+
+Error: "Input path does not exist"
+Solution: Make sure NCDC files are available at /ncdc_input/
+Verify: hadoop fs -ls /ncdc_input/
+
+Error: Division by zero in output
+Solution: Check that input data contains valid temperature records
+
+---
+
+WHAT EACH COMPONENT DOES:
+
+MeanMaxMapper:
+- Reads each line of NCDC data
+- Extracts month from position 19-21
+- Extracts temperature from position 87-92 (checks for + sign)
+- Filters by quality flag [01459]
+- Outputs: (month, temperature)
+
+MeanMaxReducer:
+- Groups temperatures by month
+- Sums all valid monthly temperatures
+- Divides by record count to get monthly mean
+- Outputs: (month, mean_temperature)
+
+MeanMaxDriver:
+- Sets up the MapReduce job
+- Specifies mapper and reducer classes
+- Sets input/output paths

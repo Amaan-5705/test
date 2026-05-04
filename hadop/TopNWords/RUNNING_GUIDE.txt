@@ -1,0 +1,129 @@
+TopNWords MapReduce - Running Guide
+====================================
+
+OVERVIEW:
+This program finds the top 10 most frequently occurring words in text files.
+It first selects top 10 by frequency, then lists those 10 words in alphabetical order.
+
+INPUT: Text file with any content
+OUTPUT: Top 10 words with their frequencies
+
+---
+
+STEP 1: Open Terminal
+cd ~/Desktop/hadoop_codes/TopNWords
+
+---
+
+STEP 2: Create Input File
+nano sample.txt
+
+Paste any text content (example):
+---
+the quick brown fox jumps over the lazy dog
+the dog was sleeping under the tree
+the tree is very tall and beautiful
+the sky is blue and clear
+the birds are flying in the sky
+---
+
+Save: Ctrl+X, then Y, then Enter
+
+---
+
+STEP 3: Copy Input File to HDFS
+hadoop fs -mkdir /topn_input
+hadoop fs -put sample.txt /topn_input/
+
+Verify:
+hadoop fs -ls /topn_input/
+
+---
+
+STEP 4: Compile Java Files
+javac -classpath $(hadoop classpath) -d . TopN.java TopNMapper.java TopNCombiner.java TopNReducer.java
+
+Check for errors - if none appear, continue.
+
+---
+
+STEP 5: Create JAR File
+jar -cvf topn.jar *.class
+
+Output should show files being added to jar.
+
+---
+
+STEP 6: Run the MapReduce Job
+hadoop jar topn.jar TopN /topn_input/sample.txt /topn_output/
+
+Wait for job to complete. You'll see progress indicators.
+
+---
+
+STEP 7: View Output
+hadoop fs -ls /topn_output/
+hadoop fs -cat /topn_output/part-r-00000
+
+---
+
+EXPECTED OUTPUT FORMAT (Top 10 words):
+birds 2
+blue 1
+brown 1
+clear 1
+dog 2
+flying 1
+fox 1
+sky 3
+the 12
+tree 2
+
+(Word followed by frequency count)
+
+---
+
+TROUBLESHOOTING:
+
+Error: "cannot find or access /topn_output"
+Solution: hadoop fs -rm -r /topn_output
+Then re-run STEP 6
+
+Error: "class not found" or "jar error"
+Solution: Make sure all .class files exist after compilation
+Run: ls -la *.class
+
+Error: Output shows less than 10 words
+Solution: This is normal if input has fewer than 10 unique words
+Adjust sample.txt to have more content
+
+---
+
+WHAT EACH COMPONENT DOES:
+
+TopNMapper:
+- Reads each line of text
+- Removes special characters (preserves letters/numbers only)
+- Converts to lowercase
+- Tokenizes into individual words
+- Outputs: (word, 1) for each word
+
+TopNCombiner:
+- Local aggregation on mapper nodes
+- Sums word counts from same mapper
+- Reduces data before sending to reducer
+- Outputs: (word, count)
+
+TopNReducer:
+- Collects all word counts
+- Stores in HashMap during reduce phase
+- During cleanup, sorts by frequency (descending)
+- Selects only top 10 words by frequency
+- Sorts those top 10 words alphabetically for output
+- Outputs: (word, frequency) for top 10
+
+TopN Driver:
+- Sets up the MapReduce job
+- Registers mapper, combiner, and reducer
+- Sets input/output paths
+- Enables combiner for performance optimization
